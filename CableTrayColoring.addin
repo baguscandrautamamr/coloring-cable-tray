@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>Cable Tray Coloring</Name>
+    <Assembly>CableTrayColoring\CableTrayColoring.dll</Assembly>
+    <AddInId>78192f7a-d5b5-47a2-8dbc-a79e01cb7f0b</AddInId>
+    <FullClassName>CableTrayColoring.CtApplication</FullClassName>
+    <VendorId>CTTL</VendorId>
+    <VendorDescription>CT Tools - cable tray coloring, Revit to IFC/Navisworks</VendorDescription>
+  </AddIn>
+</RevitAddIns>

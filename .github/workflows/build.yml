@@ -1,0 +1,65 @@
+name: build
+
+on:
+  push:
+    branches: [ '**' ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build add-in (Revit 2025 / .NET 8)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore src/CableTrayColoring/CableTrayColoring.csproj
+
+      - name: Build (Release)
+        run: dotnet build src/CableTrayColoring/CableTrayColoring.csproj -c Release --no-restore
+
+      - name: Stage deployable package
+        shell: pwsh
+        run: |
+          $bin = "src/CableTrayColoring/bin/Release"
+          $out = "dist/CableTrayColoring"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+
+          # Only our own assembly ships - RevitAPI*.dll comes from Revit itself.
+          Copy-Item "$bin/CableTrayColoring.dll" $out
+          if (Test-Path "$bin/CableTrayColoring.pdb") { Copy-Item "$bin/CableTrayColoring.pdb" $out }
+          Copy-Item "src/CableTrayColoring/Resources/config.default.json" $out
+          Copy-Item "CableTrayColoring.addin" "dist/"
+          Copy-Item "install/Install.ps1" "dist/"
+          Copy-Item "install/README-INSTALL.txt" "dist/"
+
+          Write-Host "--- dist contents ---"
+          Get-ChildItem -Recurse dist | Select-Object FullName, Length | Format-Table -AutoSize
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CableTrayColoring-Revit2025
+          path: dist/
+          if-no-files-found: error
+
+      - name: Zip for release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: Compress-Archive -Path dist/* -DestinationPath CableTrayColoring-Revit2025.zip
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: CableTrayColoring-Revit2025.zip
+          generate_release_notes: true

@@ -1,0 +1,74 @@
+{
+  "namePattern": "{prefix}_E_ServiceType_{service}_{cats}",
+  "prefix": "PRJ",
+  "driverParameter": "Comments",
+  "defaultOperator": "equals",
+  "defaultCategories": [ "CableTray", "CableTrayFitting" ],
+  "ifcOverrideParameter": "IfcSingleMaterialOverride",
+  "sharedParameterFile": "",
+  "sharedParameterGroup": "CT_Coloring",
+  "upperCaseMaterialNames": true,
+  "materialClass": "Metal",
+  "presets": [
+    {
+      "service": "LowVoltage",
+      "value": "LV LADDER",
+      "material": "CT_LV",
+      "lineColor": [ 0, 0, 255 ],
+      "linePattern": "Solid",
+      "surfaceColor": [ 0, 0, 255 ],
+      "transparency": 0
+    },
+    {
+      "service": "HighVoltage",
+      "value": "HV LADDER",
+      "material": "CT_HV",
+      "lineColor": [ 255, 0, 255 ],
+      "linePattern": "Solid",
+      "surfaceColor": [ 255, 0, 255 ],
+      "transparency": 0
+    },
+    {
+      "service": "Lighting",
+      "value": "LIGHTING TRAY",
+      "material": "CT_LIGHTING",
+      "lineColor": [ 128, 0, 255 ],
+      "linePattern": "Solid",
+      "surfaceColor": [ 128, 0, 255 ],
+      "transparency": 0
+    },
+    {
+      "service": "ExtraLowVoltage",
+      "value": "ELV TRAY",
+      "material": "CT_ELV",
+      "lineColor": [ 0, 160, 80 ],
+      "linePattern": "Solid",
+      "surfaceColor": [ 0, 160, 80 ],
+      "transparency": 0
+    },
+    {
+      "service": "FireAlarm",
+      "value": "FIRE TRAY",
+      "material": "CT_FIRE",
+      "lineColor": [ 255, 0, 0 ],
+      "linePattern": "Solid",
+      "surfaceColor": [ 255, 0, 0 ],
+      "transparency": 0
+    }
+  ],
+  "fallback": {
+    "material": "CT_UNASSIGNED",
+    "lineColor": [ 128, 128, 128 ]
+  },
+  "autoRules": [
+    { "basis": "TypeName", "contains": "LADDER", "assign": "LV LADDER" }
+  ],
+  "navisworks": {
+    "categoryDisplayName": "Element",
+    "categoryInternalName": "LcRevitData_Element",
+    "propertyInternalName": "",
+    "includeCategoryCondition": true,
+    "revitCategoryDisplayName": "Category",
+    "revitCategoryInternalName": "LcRevitPropertyElemCategory"
+  }
+}
