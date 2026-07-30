@@ -9,8 +9,10 @@ using Autodesk.Revit.UI;
 using CableTrayColoring.Configuration;
 using CableTrayColoring.Core;
 using Color = System.Windows.Media.Color;
+using ComboBox = System.Windows.Controls.ComboBox;
 using Grid = System.Windows.Controls.Grid;
 using Orientation = System.Windows.Controls.Orientation;
+using TextBox = System.Windows.Controls.TextBox;
 
 namespace CableTrayColoring.UI
 {
