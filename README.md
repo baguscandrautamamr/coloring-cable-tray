@@ -208,6 +208,21 @@ Urutan pencarian saat add-in start:
 `defaultCategories`. Preset device dan fixture praktis selalu perlu menulisnya
 sendiri, karena `defaultCategories` isinya containment.
 
+`filterName` juga opsional. Kalau diisi, nama itu dipakai apa adanya dan
+`namePattern` diabaikan — inilah cara menempelkan preset ke **filter yang sudah
+ada di view template**, termasuk filter yang dibuat di luar add-in ini:
+
+```json
+{ "service": "LowVoltage", "value": "LV LADDER",
+  "filterName": "E_EXISTING_LV_TRAY_FILTER" }
+```
+
+Filter selalu dicari by name, jadi preset akan **menimpa** rule, kategori, dan
+override filter tersebut — bukan membuat filter baru di sebelahnya. View template
+yang sudah memakainya langsung ikut berubah. Di Manage Presets, bagian
+**Nama filter** menawarkan daftar filter yang ada di model dan memperingatkan
+kalau nama yang dipilih sudah terpakai.
+
 Token untuk `namePattern`: `{prefix}` `{service}` `{value}` `{driver}` `{cats}`.
 
 Token kategori yang dikenal:
@@ -249,7 +264,11 @@ tray bertipe sama di seluruh proyek. Add-in ini menolak menulis ke type
 parameter, dan Pre-flight melaporkannya sebagai `[FAIL]`.
 
 **Semua operasi idempotent.** Filter dan material dicari by name dulu, jadi tidak
-pernah muncul `CT_LV 1`, `CT_LV 2`. Aman dijalankan berulang.
+pernah muncul `CT_LV 1`, `CT_LV 2`. Aman dijalankan berulang. Konsekuensinya:
+`filterName` yang menunjuk filter template yang sudah ada berarti filter itu
+**ditimpa**, bukan didampingi. Itu memang tujuannya, tapi Manage Presets menolak
+dua preset yang berakhir di nama filter yang sama — kalau dibiarkan, keduanya
+berebut satu filter dan hanya yang terakhir dijalankan yang bertahan.
 
 **Target ke View Template, bukan view aktif.** Filter di template menyebar
 otomatis. Kalau `Filters` di-uncheck di Manage View Templates, filter dibuat tapi

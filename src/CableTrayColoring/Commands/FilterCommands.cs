@@ -101,6 +101,15 @@ namespace CableTrayColoring.Commands
             preset.Transparency = request.Transparency;
             preset.Halftone = request.Halftone;
             preset.Categories = new List<string>(request.CategoryTokens);
+
+            // Nama hasil override disimpan supaya preset tetap menunjuk filter yang
+            // barusan dibuat. Kalau namanya memang sama dengan hasil pola, jangan
+            // dibekukan - biarkan ikut kalau namePattern berubah nanti.
+            string autoName = FilterService.BuildAutoFilterName(config, preset, preset.Categories);
+            preset.FilterName = string.Equals(autoName, request.FilterName, StringComparison.Ordinal)
+                ? null
+                : request.FilterName;
+
             if (string.IsNullOrWhiteSpace(preset.Material))
                 preset.Material = SyncIfcService.Normalize("CT_" + preset.Service, config);
 

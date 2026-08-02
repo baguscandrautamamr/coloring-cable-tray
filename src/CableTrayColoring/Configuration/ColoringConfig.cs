@@ -38,6 +38,14 @@ namespace CableTrayColoring.Configuration
         /// <summary>Nilai driver parameter yang dicari filter, mis. "LV LADDER".</summary>
         public string Value { get; set; }
 
+        /// <summary>
+        /// Nama filter yang dipakai apa adanya, mengabaikan namePattern. Diisi kalau
+        /// preset ini harus menempel ke filter yang sudah ada di view template -
+        /// filter dicari by name, jadi rule, kategori, dan override-nya ditimpa,
+        /// bukan dibuatkan filter baru di sebelahnya. Kosong = nama dari pola.
+        /// </summary>
+        public string FilterName { get; set; }
+
         public string Material { get; set; }
         public int[] LineColor { get; set; }
         public string LinePattern { get; set; } = "Solid";

@@ -39,6 +39,12 @@ namespace CableTrayColoring.UI
         private readonly WrapPanel _categoryPanel;
         private readonly Dictionary<string, CheckBox> _categoryChecks = new Dictionary<string, CheckBox>();
         private readonly TextBlock _namePreview;
+        private readonly RadioButton _nameAutoRadio;
+        private readonly RadioButton _nameCustomRadio;
+        private readonly ComboBox _nameCombo;
+        private readonly TextBlock _nameWarning;
+        private readonly HashSet<string> _existingFilterNames =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly StackPanel _editor;
 
         private Color _lineColor = Colors.Gray;
@@ -49,10 +55,18 @@ namespace CableTrayColoring.UI
         /// <summary>True kalau config sudah ditulis ke disk.</summary>
         internal bool Saved { get; private set; }
 
-        internal ManagePresetsWindow(ColoringConfig config, IEnumerable<string> linePatternNames)
+        internal ManagePresetsWindow(
+            ColoringConfig config,
+            IEnumerable<string> linePatternNames,
+            IEnumerable<string> existingFilterNames)
         {
             _config = config;
             _presets = (config.Presets ?? new List<PresetSpec>()).Select(Clone).ToList();
+
+            List<string> filterNames = (existingFilterNames ?? Enumerable.Empty<string>())
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .ToList();
+            foreach (string name in filterNames) _existingFilterNames.Add(name.Trim());
 
             Title = "Manage Presets";
             Width = 900;
@@ -200,16 +214,46 @@ namespace CableTrayColoring.UI
             }
             _editor.Children.Add(_categoryPanel);
 
-            // ---------- preview nama filter ----------
-            _editor.Children.Add(UiHelpers.SectionHeader("Nama filter yang akan dibuat"));
+            // ---------- nama filter ----------
+            _editor.Children.Add(UiHelpers.SectionHeader("Nama filter"));
+
+            _nameAutoRadio = UiHelpers.Radio("Otomatis dari pola config", "presetName", true);
+            _nameAutoRadio.Checked += delegate { OnNameModeChanged(); };
+            _editor.Children.Add(_nameAutoRadio);
+
             _namePreview = new TextBlock
             {
                 FontFamily = UiHelpers.MonoFont,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 6)
+                Margin = new Thickness(18, 0, 0, 4)
             };
             _editor.Children.Add(_namePreview);
+
+            _nameCustomRadio = UiHelpers.Radio("Pakai nama ini (menempel ke filter yang sudah ada):", "presetName", false);
+            _nameCustomRadio.Checked += delegate { OnNameModeChanged(); };
+            _editor.Children.Add(_nameCustomRadio);
+
+            _nameCombo = UiHelpers.Combo(filterNames, null, 460);
+            _nameCombo.IsEditable = true;
+            // Combo memilih item pertama saat dibuat; jangan sampai filter acak
+            // tampak sudah terpilih sebelum preset dimuat.
+            _nameCombo.SelectedIndex = -1;
+            _nameCombo.Text = string.Empty;
+            _nameCombo.IsEnabled = false;
+            _nameCombo.Margin = new Thickness(18, 2, 0, 0);
+            _nameCombo.HorizontalAlignment = HorizontalAlignment.Left;
+            // Diketik maupun dipilih dari daftar sama-sama harus memicu peringatan.
+            _nameCombo.SelectionChanged += delegate { OnIdentityChanged(); };
+            _nameCombo.AddHandler(
+                System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,
+                new TextChangedEventHandler(delegate { OnIdentityChanged(); }));
+            _editor.Children.Add(_nameCombo);
+
+            _nameWarning = UiHelpers.Label(string.Empty);
+            _nameWarning.FontSize = 11;
+            _nameWarning.Margin = new Thickness(18, 4, 0, 6);
+            _editor.Children.Add(_nameWarning);
 
             // ---------- baris tombol ----------
             Grid footer = UiHelpers.GridWith(
@@ -308,7 +352,9 @@ namespace CableTrayColoring.UI
         private void SetEditorEnabled(bool enabled)
         {
             _editor.IsEnabled = enabled;
-            if (!enabled) _namePreview.Text = string.Empty;
+            if (enabled) return;
+            _namePreview.Text = string.Empty;
+            _nameWarning.Text = string.Empty;
         }
 
         // ------------------------------------------------------------------
@@ -335,6 +381,12 @@ namespace CableTrayColoring.UI
                 SelectPattern(preset.LinePattern);
                 _transparencyBox.Text = (preset.Transparency ?? 0).ToString();
                 _halftoneCheck.IsChecked = preset.Halftone;
+
+                bool customName = !string.IsNullOrWhiteSpace(preset.FilterName);
+                _nameCustomRadio.IsChecked = customName;
+                _nameAutoRadio.IsChecked = !customName;
+                _nameCombo.Text = customName ? preset.FilterName.Trim() : string.Empty;
+                _nameCombo.IsEnabled = customName;
 
                 bool custom = preset.Categories != null && preset.Categories.Count > 0;
                 _catCustomRadio.IsChecked = custom;
@@ -364,6 +416,9 @@ namespace CableTrayColoring.UI
             preset.Service = _serviceBox.Text.Trim();
             preset.Value = _valueBox.Text.Trim();
             preset.Material = _materialBox.Text.Trim();
+
+            string customName = CustomFilterName();
+            preset.FilterName = _nameCustomRadio.IsChecked == true && customName.Length > 0 ? customName : null;
 
             preset.LineColor = _lineCheck.IsChecked == true ? ToRgb(_lineColor) : null;
             preset.SurfaceColor = _surfaceCheck.IsChecked == true ? ToRgb(_surfaceColor) : null;
@@ -414,6 +469,25 @@ namespace CableTrayColoring.UI
             UpdateNamePreview();
         }
 
+        private void OnNameModeChanged()
+        {
+            if (_loading) return;
+            bool custom = _nameCustomRadio.IsChecked == true;
+            _nameCombo.IsEnabled = custom;
+
+            // Titik awal yang masuk akal: nama otomatis, tinggal diganti ke filter
+            // yang sudah ada lewat daftar.
+            if (custom && CustomFilterName().Length == 0)
+                _nameCombo.Text = _namePreview.Text;
+
+            UpdateNamePreview();
+        }
+
+        private string CustomFilterName()
+        {
+            return (_nameCombo.Text ?? string.Empty).Trim();
+        }
+
         private void UpdateNamePreview()
         {
             PresetSpec probe = new PresetSpec
@@ -430,11 +504,46 @@ namespace CableTrayColoring.UI
             {
                 _namePreview.Text = "(pilih minimal satu kategori)";
                 _namePreview.Foreground = UiHelpers.WarnBrush;
+            }
+            else
+            {
+                _namePreview.Text = FilterService.BuildAutoFilterName(_config, probe, tokens);
+                _namePreview.Foreground = Brushes.Black;
+            }
+
+            UpdateNameWarning();
+        }
+
+        private void UpdateNameWarning()
+        {
+            if (_nameCustomRadio.IsChecked != true)
+            {
+                _nameWarning.Text = string.Empty;
                 return;
             }
 
-            _namePreview.Text = FilterService.BuildFilterName(_config, probe, tokens);
-            _namePreview.Foreground = Brushes.Black;
+            string name = CustomFilterName();
+            if (name.Length == 0)
+            {
+                _nameWarning.Text = "Nama masih kosong.";
+                _nameWarning.Foreground = UiHelpers.WarnBrush;
+                return;
+            }
+
+            if (_existingFilterNames.Contains(name))
+            {
+                // Ini memang yang diminta, tapi konsekuensinya harus terlihat: filter
+                // dicari by name lalu di-set ulang, jadi rule dan kategori lamanya hilang.
+                _nameWarning.Text =
+                    "Filter '" + name + "' sudah ada di model. Rule, kategori, dan override-nya " +
+                    "akan ditimpa oleh preset ini, dan view template yang sudah memakainya " +
+                    "langsung ikut berubah.";
+                _nameWarning.Foreground = UiHelpers.WarnBrush;
+                return;
+            }
+
+            _nameWarning.Text = "Belum ada filter bernama ini - akan dibuat baru.";
+            _nameWarning.Foreground = UiHelpers.MutedBrush;
         }
 
         // ------------------------------------------------------------------
@@ -465,6 +574,9 @@ namespace CableTrayColoring.UI
             PresetSpec copy = Clone(_presets[_editingIndex]);
             copy.Service = (copy.Service ?? "Preset") + "Copy";
             copy.Value = (copy.Value ?? "VALUE") + " COPY";
+            // Salinan tidak boleh ikut menunjuk filter yang sama - kalau tidak, dua
+            // preset akan berebut satu filter.
+            copy.FilterName = null;
             _presets.Insert(_editingIndex + 1, copy);
             RebuildList(_editingIndex + 1);
         }
@@ -506,6 +618,15 @@ namespace CableTrayColoring.UI
 
         private void OnSave()
         {
+            // Dicek sebelum commit: commit mengubah nama kosong jadi null (kembali ke
+            // pola), jadi setelah itu tidak ada bedanya dengan mode otomatis.
+            if (_editingIndex >= 0 && _nameCustomRadio.IsChecked == true && CustomFilterName().Length == 0)
+            {
+                Complain("Preset #" + (_editingIndex + 1) + " memilih nama filter sendiri " +
+                         "tapi namanya masih kosong. Isi namanya, atau pilih 'Otomatis dari pola config'.");
+                return;
+            }
+
             CommitEditor();
 
             for (int i = 0; i < _presets.Count; i++)
@@ -525,6 +646,25 @@ namespace CableTrayColoring.UI
                     RebuildList(i);
                     return;
                 }
+            }
+
+            // Dua preset yang berakhir di nama filter yang sama akan saling menimpa:
+            // yang terakhir dijalankan menang, dan yang pertama tampak "tidak berfungsi".
+            List<string> duplicateNames = _presets
+                .Select(p => FilterService.BuildFilterName(
+                    _config, p, p.Categories ?? _config.DefaultCategories))
+                .GroupBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToList();
+
+            if (duplicateNames.Count > 0)
+            {
+                Complain("Nama filter ini dipakai lebih dari satu preset: " +
+                         string.Join(", ", duplicateNames) + Environment.NewLine + Environment.NewLine +
+                         "Filter dicari by name, jadi preset-preset itu akan saling menimpa " +
+                         "dan hanya yang terakhir dijalankan yang bertahan.");
+                return;
             }
 
             List<string> duplicates = _presets
@@ -632,6 +772,7 @@ namespace CableTrayColoring.UI
             {
                 Service = source.Service,
                 Value = source.Value,
+                FilterName = source.FilterName,
                 Material = source.Material,
                 LineColor = source.LineColor == null ? null : (int[])source.LineColor.Clone(),
                 SurfaceColor = source.SurfaceColor == null ? null : (int[])source.SurfaceColor.Clone(),
