@@ -238,7 +238,7 @@ namespace CableTrayColoring.Commands
             {
                 CommandSupport.Error("Preset ini tidak ada lagi di config.",
                     "Config sekarang punya " + config.Presets.Count + " preset. " +
-                    "Restart Revit setelah mengubah jumlah preset supaya tombol ribbon ikut menyesuaikan.");
+                    "Klik Reload Config supaya tombol ribbon ikut menyesuaikan.");
                 return Result.Cancelled;
             }
 
@@ -287,4 +287,18 @@ namespace CableTrayColoring.Commands
     [Transaction(TransactionMode.Manual)] public class ApplyPreset7Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 7; } } }
     [Transaction(TransactionMode.Manual)] public class ApplyPreset8Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 8; } } }
     [Transaction(TransactionMode.Manual)] public class ApplyPreset9Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 9; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset10Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 10; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset11Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 11; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset12Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 12; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset13Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 13; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset14Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 14; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset15Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 15; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset16Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 16; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset17Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 17; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset18Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 18; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset19Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 19; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset20Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 20; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset21Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 21; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset22Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 22; } } }
+    [Transaction(TransactionMode.Manual)] public class ApplyPreset23Command : ApplyPresetCommandBase { protected override int PresetIndex { get { return 23; } } }
 }

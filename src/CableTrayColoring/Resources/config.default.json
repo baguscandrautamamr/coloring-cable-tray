@@ -54,6 +54,59 @@
       "linePattern": "Solid",
       "surfaceColor": [ 255, 0, 0 ],
       "transparency": 0
+    },
+
+    // Preset di bawah ini memakai "categories" sendiri: device dan fixture tidak
+    // ikut kategori default (tray + fitting), jadi filternya harus disebut eksplisit.
+    {
+      "service": "LightingFixture",
+      "value": "LIGHTING FIXTURE",
+      "material": "CT_LTG_FIXTURE",
+      "lineColor": [ 255, 192, 0 ],
+      "linePattern": "Solid",
+      "surfaceColor": [ 255, 192, 0 ],
+      "transparency": 0,
+      "categories": [ "LightingFixture", "LightingDevice" ]
+    },
+    {
+      "service": "ElectricalEquipment",
+      "value": "ELECTRICAL EQUIPMENT",
+      "material": "CT_ELEC_EQUIP",
+      "lineColor": [ 0, 112, 192 ],
+      "linePattern": "Solid",
+      "surfaceColor": [ 0, 112, 192 ],
+      "transparency": 0,
+      "categories": [ "ElectricalEquipment", "ElectricalFixture" ]
+    },
+    {
+      "service": "FireAlarmDevice",
+      "value": "FIRE ALARM DEVICE",
+      "material": "CT_FA_DEVICE",
+      "lineColor": [ 255, 0, 0 ],
+      "linePattern": "Solid",
+      "surfaceColor": [ 255, 0, 0 ],
+      "transparency": 0,
+      "categories": [ "FireAlarmDevice" ]
+    },
+    {
+      "service": "DataComms",
+      "value": "DATA COMMS DEVICE",
+      "material": "CT_DATA_DEVICE",
+      "lineColor": [ 0, 176, 80 ],
+      "linePattern": "Solid",
+      "surfaceColor": [ 0, 176, 80 ],
+      "transparency": 0,
+      "categories": [ "DataDevice", "CommunicationDevice", "TelephoneDevice" ]
+    },
+    {
+      "service": "SecurityDevice",
+      "value": "SECURITY DEVICE",
+      "material": "CT_SEC_DEVICE",
+      "lineColor": [ 112, 48, 160 ],
+      "linePattern": "Solid",
+      "surfaceColor": [ 112, 48, 160 ],
+      "transparency": 0,
+      "categories": [ "SecurityDevice" ]
     }
   ],
   "fallback": {

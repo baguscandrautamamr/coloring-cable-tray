@@ -92,6 +92,7 @@ namespace CableTrayColoring.Core
             CheckMaterials(doc, config, result);
             CheckUntagged(doc, config, categories, result);
             CheckFittings(doc, config, categories, result);
+            CheckLoadableFamilyCategories(doc, config, categories, result);
             CheckViewTemplateFilters(doc, activeView, result);
             AddManualReminders(result);
 
@@ -235,6 +236,40 @@ namespace CableTrayColoring.Core
             else
                 Add(result, CheckLevel.Warning, untaggedFittings + " fitting belum ter-tag",
                     "Ini sumber 'tray berwarna, elbow abu-abu'. Pakai Audit > Inherit ke fitting, atau Paint Run.");
+        }
+
+        /// <summary>
+        /// Device, fixture, dan equipment adalah loadable family: geometri di dalamnya
+        /// punya material sendiri. Override warna di view tetap benar, dan
+        /// IfcSingleMaterialOverride tetap ditulis per instance, tapi hasil export baru
+        /// ikut kalau exporter IFC memang membaca override itu. Ini tidak bisa
+        /// diperiksa dari API, jadi dimunculkan sebagai pengingat manual.
+        /// </summary>
+        private static void CheckLoadableFamilyCategories(
+            Document doc, ColoringConfig config, ICollection<BuiltInCategory> categories, PreflightResult result)
+        {
+            List<BuiltInCategory> familyCats = categories
+                .Where(c => !CategoryHelper.SupportsRunTraversal(c))
+                .ToList();
+
+            if (familyCats.Count == 0) return;
+
+            int count = CategoryHelper.CollectElements(doc, familyCats).Count;
+            if (count == 0) return;
+
+            string names = string.Join(", ", familyCats.Select(CategoryHelper.DisplayName));
+
+            Add(result, CheckLevel.Manual,
+                count + " elemen di kategori family (" + names + ")",
+                "Geometri family punya material sendiri. Pastikan di dialog IFC Export " +
+                "opsi 'Export IFC common property sets' aktif dan " + config.IfcOverrideParameter +
+                " ikut ter-export, kalau tidak warnanya diambil dari material family. " +
+                "Untuk NWC, andalkan Appearance Profiler dari CSV yang dibuat Navis Sets.");
+
+            Add(result, CheckLevel.Manual,
+                "Paint Run tidak menelusuri run untuk kategori family",
+                "Device dan fixture tidak tersambung lewat connector cable tray, jadi " +
+                "di-tag satu per satu. Untuk banyak elemen sekaligus pakai Tag Selection.");
         }
 
         private static void CheckViewTemplateFilters(Document doc, View activeView, PreflightResult result)

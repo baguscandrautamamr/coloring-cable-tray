@@ -69,7 +69,7 @@ namespace CableTrayColoring.Core
                 foreach (PresetSpec preset in config.Presets)
                 {
                     if (string.IsNullOrWhiteSpace(preset.Value)) continue;
-                    WriteSelectionSet(w, config, preset.Service, preset.Value, categories, op);
+                    WriteSelectionSet(w, config, preset.Service, preset.Value, EffectiveCategories(preset, categories), op);
                     result.SetCount++;
                 }
 
@@ -186,14 +186,13 @@ namespace CableTrayColoring.Core
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("SetName,DriverParameter,DriverValue,R,G,B,Transparency,Material,Categories");
 
-            string cats = string.Join(" + ", ToDisplayNames(categories));
-
             foreach (PresetSpec preset in config.Presets)
             {
                 if (string.IsNullOrWhiteSpace(preset.Value)) continue;
 
                 int[] rgb = preset.SurfaceColor ?? preset.LineColor ?? new[] { 128, 128, 128 };
                 string setName = string.IsNullOrWhiteSpace(preset.Service) ? preset.Value : "CT_" + preset.Service;
+                string cats = string.Join(" + ", ToDisplayNames(EffectiveCategories(preset, categories)));
 
                 sb.AppendLine(string.Join(",",
                     Csv(setName),
@@ -208,6 +207,21 @@ namespace CableTrayColoring.Core
             }
 
             File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
+        }
+
+        /// <summary>
+        /// Kategori milik preset itu sendiri kalau ada, kalau tidak kategori target
+        /// umum. Penting sejak device dan fixture punya preset sendiri: preset yang
+        /// menyasar tepat satu kategori jadi bisa menulis kondisi kategori lagi,
+        /// yang tidak mungkin kalau semua preset dipaksa memakai gabungan kategori.
+        /// </summary>
+        private static ICollection<BuiltInCategory> EffectiveCategories(
+            PresetSpec preset, ICollection<BuiltInCategory> fallback)
+        {
+            if (preset == null || preset.Categories == null || preset.Categories.Count == 0) return fallback;
+
+            List<BuiltInCategory> own = CategoryHelper.ToBuiltInCategories(preset.Categories);
+            return own.Count > 0 ? own : fallback;
         }
 
         private static List<string> ToDisplayNames(ICollection<BuiltInCategory> categories)
