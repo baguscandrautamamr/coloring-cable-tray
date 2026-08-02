@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
@@ -183,25 +184,51 @@ namespace CableTrayColoring.Configuration
                 cfg.Fallback.Material = cfg.Fallback.Material.ToUpperInvariant();
         }
 
+        /// <summary>
+        /// Dipakai kalau config.json tidak bisa dibaca. Isinya sengaja sama dengan
+        /// config.default.json supaya add-in yang jatuh ke fallback tidak tiba-tiba
+        /// kehilangan setengah standarnya.
+        /// </summary>
         private static ColoringConfig BuiltInDefault()
         {
             ColoringConfig cfg = new ColoringConfig();
-            cfg.Presets.Add(new PresetSpec
-            {
-                Service = "LowVoltage", Value = "LV LADDER", Material = "CT_LV",
-                LineColor = new[] { 0, 0, 255 }, SurfaceColor = new[] { 0, 0, 255 }, Transparency = 0
-            });
-            cfg.Presets.Add(new PresetSpec
-            {
-                Service = "HighVoltage", Value = "HV LADDER", Material = "CT_HV",
-                LineColor = new[] { 255, 0, 255 }, SurfaceColor = new[] { 255, 0, 255 }, Transparency = 0
-            });
-            cfg.Presets.Add(new PresetSpec
-            {
-                Service = "Lighting", Value = "LIGHTING TRAY", Material = "CT_LIGHTING",
-                LineColor = new[] { 128, 0, 255 }, SurfaceColor = new[] { 128, 0, 255 }, Transparency = 0
-            });
+
+            // --- containment: ikut DefaultCategories (tray + fitting) ---
+            AddPreset(cfg, "LowVoltage", "LV LADDER", "CT_LV", 0, 0, 255, null);
+            AddPreset(cfg, "HighVoltage", "HV LADDER", "CT_HV", 255, 0, 255, null);
+            AddPreset(cfg, "Lighting", "LIGHTING TRAY", "CT_LIGHTING", 128, 0, 255, null);
+            AddPreset(cfg, "ExtraLowVoltage", "ELV TRAY", "CT_ELV", 0, 160, 80, null);
+            AddPreset(cfg, "FireAlarm", "FIRE TRAY", "CT_FIRE", 255, 0, 0, null);
+
+            // --- fixture, equipment, device: kategori sendiri per preset ---
+            AddPreset(cfg, "LightingFixture", "LIGHTING FIXTURE", "CT_LTG_FIXTURE", 255, 192, 0,
+                new List<string> { "LightingFixture", "LightingDevice" });
+            AddPreset(cfg, "ElectricalEquipment", "ELECTRICAL EQUIPMENT", "CT_ELEC_EQUIP", 0, 112, 192,
+                new List<string> { "ElectricalEquipment", "ElectricalFixture" });
+            AddPreset(cfg, "FireAlarmDevice", "FIRE ALARM DEVICE", "CT_FA_DEVICE", 255, 0, 0,
+                new List<string> { "FireAlarmDevice" });
+            AddPreset(cfg, "DataComms", "DATA COMMS DEVICE", "CT_DATA_DEVICE", 0, 176, 80,
+                new List<string> { "DataDevice", "CommunicationDevice", "TelephoneDevice" });
+            AddPreset(cfg, "SecurityDevice", "SECURITY DEVICE", "CT_SEC_DEVICE", 112, 48, 160,
+                new List<string> { "SecurityDevice" });
+
             return cfg;
+        }
+
+        private static void AddPreset(
+            ColoringConfig cfg, string service, string value, string material,
+            int r, int g, int b, List<string> categories)
+        {
+            cfg.Presets.Add(new PresetSpec
+            {
+                Service = service,
+                Value = value,
+                Material = material,
+                LineColor = new[] { r, g, b },
+                SurfaceColor = new[] { r, g, b },
+                Transparency = 0,
+                Categories = categories
+            });
         }
     }
 }

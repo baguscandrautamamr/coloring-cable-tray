@@ -13,9 +13,17 @@ namespace CableTrayColoring
     public class CtApplication : IExternalApplication
     {
         private const string TabName = "CT TOOLS";
-        private const int PresetSlots = 10;
+
+        /// <summary>
+        /// Revit tidak mengizinkan menambah item ribbon setelah startup, jadi slotnya
+        /// dibuat semua di depan dan yang belum terpakai disembunyikan. Teks, ikon, dan
+        /// visibilitas PushButton masih boleh diubah runtime - itu yang dipakai
+        /// <see cref="RefreshPresetButtons"/> supaya preset baru tidak butuh restart.
+        /// </summary>
+        public const int PresetSlots = 24;
 
         private static readonly string AssemblyPath = Assembly.GetExecutingAssembly().Location;
+        private static readonly List<PushButton> PresetButtons = new List<PushButton>();
 
         public Result OnStartup(UIControlledApplication application)
         {
@@ -97,31 +105,68 @@ namespace CableTrayColoring
             PulldownButton pulldown = panel.AddItem(pulldownData) as PulldownButton;
             if (pulldown == null) return;
 
+            PresetButtons.Clear();
+
             for (int i = 0; i < PresetSlots; i++)
             {
-                bool exists = i < config.Presets.Count;
-                PresetSpec preset = exists ? config.Presets[i] : null;
-
                 PushButtonData buttonData = new PushButtonData(
                     "CtPreset" + i,
-                    exists ? preset.Label : "(slot " + (i + 1) + ")",
+                    "(slot " + (i + 1) + ")",
                     AssemblyPath,
                     "CableTrayColoring.Commands.ApplyPreset" + i + "Command");
 
-                if (exists)
+                PushButton button = pulldown.AddPushButton(buttonData);
+                PresetButtons.Add(button);
+            }
+
+            RefreshPresetButtons(config);
+        }
+
+        /// <summary>
+        /// Selaraskan tombol pulldown Presets dengan config yang sedang aktif. Dipanggil
+        /// saat startup dan setiap kali config disimpan / dimuat ulang, supaya preset baru
+        /// langsung punya tombol tanpa restart Revit.
+        /// </summary>
+        public static void RefreshPresetButtons(ColoringConfig config)
+        {
+            if (config == null || PresetButtons.Count == 0) return;
+
+            for (int i = 0; i < PresetButtons.Count; i++)
+            {
+                PushButton button = PresetButtons[i];
+                if (button == null) continue;
+
+                bool exists = i < config.Presets.Count;
+                PresetSpec preset = exists ? config.Presets[i] : null;
+
+                try
                 {
-                    buttonData.ToolTip = "Buat/perbarui filter '" +
+                    button.Visible = exists;
+                    if (!exists) continue;
+
+                    button.ItemText = preset.Label;
+                    button.ToolTip = "Buat/perbarui filter '" +
                         Core.FilterService.BuildFilterName(config, preset, preset.Categories ?? config.DefaultCategories) +
                         "' dan pasang ke view template aktif.";
-                    buttonData.Image = IconFactory.Create(
-                        "", IconFactory.FromRgb(preset.LineColor ?? preset.SurfaceColor, Colors.Gray), 16);
-                    buttonData.LargeImage = IconFactory.Create(
-                        "", IconFactory.FromRgb(preset.LineColor ?? preset.SurfaceColor, Colors.Gray));
-                }
 
-                PushButton button = pulldown.AddPushButton(buttonData);
-                if (button != null && !exists) button.Visible = false;
+                    Color swatch = IconFactory.FromRgb(preset.LineColor ?? preset.SurfaceColor, Colors.Gray);
+                    button.Image = IconFactory.Create("", swatch, 16);
+                    button.LargeImage = IconFactory.Create("", swatch);
+                }
+                catch (Exception)
+                {
+                    // Ribbon yang menolak diubah tidak boleh menggagalkan Save config -
+                    // paling buruk tombolnya baru menyesuaikan setelah restart.
+                }
             }
+        }
+
+        /// <summary>Jumlah preset yang melebihi kapasitas pulldown, kalau ada.</summary>
+        public static int PresetOverflow(ColoringConfig config)
+        {
+            if (config == null || config.Presets == null) return 0;
+            int overflow = config.Presets.Count - PresetSlots;
+            return overflow > 0 ? overflow : 0;
         }
 
         private void BuildTagPanel(UIControlledApplication application)
@@ -197,6 +242,15 @@ namespace CableTrayColoring
         private void BuildConfigPanel(UIControlledApplication application)
         {
             RibbonPanel panel = application.CreateRibbonPanel(TabName, "CONFIG");
+
+            AddButton(panel,
+                "CtManagePresets", "Manage\nPresets",
+                "CableTrayColoring.Commands.ManagePresetsCommand",
+                "Tambah, ubah, urutkan, atau hapus preset warna tanpa membuka config.json.",
+                "Tombol di pulldown Presets langsung menyesuaikan setelah Save - tidak perlu " +
+                "restart Revit. Kategori bisa diatur per preset, jadi satu config bisa " +
+                "menampung standar tray sekaligus device dan fixture.",
+                IconFactory.Create("P+", Color.FromRgb(0x8A, 0x3F, 0xC9)));
 
             AddButton(panel,
                 "CtEditConfig", "Edit\nConfig",

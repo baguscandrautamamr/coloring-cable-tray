@@ -125,9 +125,16 @@ SYNC EXPORT
   Audit             cek untagged & fitting nyasar, bisa inherit dari tetangga
 
 CONFIG
+  Manage Presets    tambah / ubah / urutkan / hapus preset dari dalam add-in
   Edit Config       buka config.json di editor
   Reload Config     muat ulang tanpa restart Revit
 ```
+
+Kategori yang didukung: cable tray, cable tray fitting, conduit, conduit fitting,
+lighting fixture, electrical fixture, electrical equipment, lighting device,
+communication device, security device, fire alarm device, telephone device, dan
+data device. Kategori diatur **per preset**, jadi satu config bisa menampung
+standar containment sekaligus device dan fixture.
 
 ---
 
@@ -135,7 +142,9 @@ CONFIG
 
 **Proyek baru, sekali setup:**
 
-1. `Edit Config` — sesuaikan `prefix` dan daftar `presets` dengan standar kantor.
+1. `Manage Presets` — sesuaikan daftar preset dan kategorinya dengan standar
+   kantor. Untuk `prefix`, `namePattern`, dan `driverParameter` pakai
+   `Edit Config`.
 2. `Deploy Standard` — pilih view template tujuan. Semua filter dibuat dan dipasang.
 3. `Bind Parameter` — `IfcSingleMaterialOverride` ter-bind instance ke kategori target.
 
@@ -178,6 +187,14 @@ Urutan pencarian saat add-in start:
       "surfaceColor": [0, 0, 255],
       "linePattern": "Solid",
       "transparency": 0
+    },
+    {
+      "service": "FireAlarmDevice",
+      "value": "FIRE ALARM DEVICE",
+      "material": "CT_FA_DEVICE",
+      "lineColor": [255, 0, 0],
+      "surfaceColor": [255, 0, 0],
+      "categories": ["FireAlarmDevice"]
     }
   ],
   "fallback": { "material": "CT_UNASSIGNED", "lineColor": [128, 128, 128] },
@@ -187,19 +204,34 @@ Urutan pencarian saat add-in start:
 }
 ```
 
+`categories` bersifat opsional. Kalau tidak ditulis, preset memakai
+`defaultCategories`. Preset device dan fixture praktis selalu perlu menulisnya
+sendiri, karena `defaultCategories` isinya containment.
+
 Token untuk `namePattern`: `{prefix}` `{service}` `{value}` `{driver}` `{cats}`.
 
-Token kategori yang dikenal: `CableTray`, `CableTrayFitting`, `Conduit`,
-`ConduitFitting`.
+Token kategori yang dikenal:
+
+| Containment | Fixture / equipment | Device |
+|---|---|---|
+| `CableTray` | `LightingFixture` | `LightingDevice` |
+| `CableTrayFitting` | `ElectricalFixture` | `CommunicationDevice` |
+| `Conduit` | `ElectricalEquipment` | `SecurityDevice` |
+| `ConduitFitting` | | `FireAlarmDevice` |
+| | | `TelephoneDevice` |
+| | | `DataDevice` |
 
 > Nama filter default mengandung "ServiceType" padahal rule-nya memakai
 > `Comments`. Itu mengikuti konvensi yang sudah ada. Kalau ingin namanya akurat,
 > pakai token `{driver}` di `namePattern`.
 
-Setelah mengubah config, klik **Reload Config**. Satu pengecualian: **jumlah
-tombol di pulldown Presets ditentukan saat Revit start** — kalau kamu menambah
-preset baru, restart Revit supaya tombolnya muncul. `New Filter` dan
-`Deploy Standard` selalu memakai config terbaru.
+Setelah mengubah config lewat editor teks, klik **Reload Config**. Kalau memakai
+**Manage Presets**, tombol ribbon langsung menyesuaikan begitu Save ditekan —
+tanpa restart Revit.
+
+Pulldown Presets punya **24 slot**. Preset ke-25 dan seterusnya tetap dipakai
+`Deploy Standard`, `Sync IFC`, dan `Navis Sets`, hanya saja tidak punya tombol
+sendiri; Manage Presets dan Reload Config akan memberitahu kalau ini terjadi.
 
 ---
 
@@ -236,6 +268,26 @@ nyambung". Atur lewat `upperCaseMaterialNames`.
 `ConnectorManager`, jadi elbow dan tee ikut ter-tag secara struktural — bukan
 karena diklik satu-satu. Ini akar penyebab "tray berwarna, elbow abu-abu".
 
+**Penelusuran run hanya lewat connector cable tray / conduit.** Lighting fixture
+dan electrical equipment juga punya connector, tapi connector *listrik*:
+`AllRefs` di sana mengembalikan seluruh anggota circuit, bukan tetangga fisik —
+satu klik bisa menjalar sampai ke panel. Karena itu BFS disaring ke
+`Domain.DomainCableTrayConduit`, dan klik pada device atau fixture selalu
+nge-tag satu elemen saja. Laporan Paint Run memisahkan hitungannya supaya jelas
+apa yang terjadi.
+
+**Kategori target adalah gabungan, bukan hanya `defaultCategories`.** Kategori
+yang disebut preset mana pun ikut dianggap target oleh `Bind Parameter`,
+`Sync IFC`, `Audit`, `Pre-flight`, dan `Navis Sets`. Tanpa ini preset device akan
+dapat view filter tapi dilewati semua jalur export, dan hasilnya tetap abu-abu
+di IFC tanpa ada yang melaporkan kenapa.
+
+**Token `{cats}` diringkas kalau kategorinya banyak.** Dengan 13 kategori,
+mencentang delapan sekaligus akan menghasilkan nama filter yang tidak terbaca.
+Di atas 3 bagian, nama grup dipakai sebagai gantinya (`Containment`, `Devices`,
+`Fixtures`, `Equipment`), dan kalau grupnya pun lebih dari dua, jadi
+`Electrical`.
+
 **Operator filter hanya operator teks.** `equals`, `does not equal`, `contains`,
 `does not contain`, `begins with`, `ends with`, `has a value`, `has no value`.
 Driver parameter selalu Text, dan overload numerik di Revit API berubah beberapa
@@ -259,9 +311,19 @@ CSV yang dihasilkan berdampingan dengan XML tidak terpengaruh masalah ini — is
 nama set, nilai driver, dan RGB, siap diketik ke Appearance Profiler lalu disimpan
 sebagai `.dat` yang reusable.
 
-**Kondisi kategori di search set hanya ditulis kalau target cuma satu kategori.**
-Satu `findspec` Navisworks tidak bisa meng-OR beberapa kategori sekaligus, jadi
-untuk tray + fitting penyaring utamanya adalah nilai driver.
+**Kondisi kategori di search set hanya ditulis kalau preset menyasar satu
+kategori.** Satu `findspec` Navisworks tidak bisa meng-OR beberapa kategori
+sekaligus, jadi untuk tray + fitting penyaring utamanya adalah nilai driver.
+Kategori yang dipakai diambil dari `categories` milik preset itu sendiri, bukan
+gabungan seluruh kategori — jadi preset device yang menyasar satu kategori tetap
+mendapat kondisi kategorinya.
+
+**Warna device dan fixture di IFC butuh verifikasi sekali per proyek.** Geometri
+di dalam loadable family punya material sendiri, dan `IfcSingleMaterialOverride`
+baru berpengaruh kalau exporter IFC memang membacanya. Jalur Revit (view filter)
+dan jalur NWC (Appearance Profiler dari CSV) tidak terpengaruh. Pre-flight
+memunculkan ini sebagai baris `[ -- ]` begitu ada elemen di kategori family,
+karena statusnya tidak bisa dibaca dari API.
 
 **Setting di dialog export tidak bisa diubah dari API.** Pre-flight
 memunculkannya sebagai pengingat manual (baris `[ -- ]`): uncheck *Try and find

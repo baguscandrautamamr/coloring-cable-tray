@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -6,6 +7,7 @@ using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using CableTrayColoring.Configuration;
+using CableTrayColoring.Core;
 using CableTrayColoring.UI;
 
 namespace CableTrayColoring.Commands
@@ -45,6 +47,51 @@ namespace CableTrayColoring.Commands
         }
     }
 
+    /// <summary>
+    /// Editor preset di dalam add-in. Setelah Save, tombol di pulldown Presets
+    /// langsung disesuaikan - tidak perlu restart Revit lagi.
+    /// </summary>
+    [Transaction(TransactionMode.ReadOnly)]
+    public class ManagePresetsCommand : IExternalCommand
+    {
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            ColoringConfig config = CommandSupport.Config;
+
+            // Daftar line pattern diambil dari model kalau ada; tanpa dokumen terbuka
+            // editor tetap bisa dipakai, cuma pilihan pattern-nya tinggal "Solid".
+            List<string> patterns = new List<string>();
+            UIDocument uidoc = commandData.Application.ActiveUIDocument;
+            if (uidoc != null && uidoc.Document != null)
+                patterns = GraphicsHelper.ListLinePatternNames(uidoc.Document);
+
+            ManagePresetsWindow window = new ManagePresetsWindow(config, patterns);
+            UiHelpers.ShowModal(window, CommandSupport.OwnerHandle(commandData));
+
+            if (!window.Saved) return Result.Cancelled;
+
+            CtApplication.RefreshPresetButtons(config);
+
+            StringBuilder content = new StringBuilder();
+            content.AppendLine("Disimpan ke : " + ConfigService.ResolveConfigPath());
+            content.AppendLine("Jumlah preset: " + config.Presets.Count);
+            content.AppendLine();
+            content.AppendLine("Tombol di pulldown Presets sudah disesuaikan.");
+
+            int overflow = CtApplication.PresetOverflow(config);
+            if (overflow > 0)
+            {
+                content.AppendLine();
+                content.AppendLine("PERINGATAN: " + overflow + " preset terakhir melebihi " +
+                                   CtApplication.PresetSlots + " slot ribbon, jadi tidak punya tombol.");
+                content.AppendLine("Preset itu tetap dipakai Deploy Standard, Sync IFC, dan Navis Sets.");
+            }
+
+            CommandSupport.Info("Preset disimpan.", content.ToString());
+            return Result.Succeeded;
+        }
+    }
+
     /// <summary>Muat ulang config dari disk dan tampilkan ringkasannya.</summary>
     [Transaction(TransactionMode.ReadOnly)]
     public class ReloadConfigCommand : IExternalCommand
@@ -52,6 +99,7 @@ namespace CableTrayColoring.Commands
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
         {
             ColoringConfig config = ConfigService.Reload();
+            CtApplication.RefreshPresetButtons(config);
 
             StringBuilder content = new StringBuilder();
             content.AppendLine("Sumber           : " +
@@ -82,9 +130,15 @@ namespace CableTrayColoring.Commands
             }
 
             content.AppendLine();
-            content.AppendLine("Catatan: jumlah tombol di pulldown Presets ditentukan saat Revit start.");
-            content.AppendLine("Kalau kamu menambah preset baru, restart Revit supaya tombolnya muncul.");
-            content.AppendLine("Deploy Standard dan New Filter selalu memakai config terbaru.");
+            content.AppendLine("Tombol di pulldown Presets sudah ikut disesuaikan.");
+
+            int overflow = CtApplication.PresetOverflow(config);
+            if (overflow > 0)
+            {
+                content.AppendLine(overflow + " preset terakhir melebihi " + CtApplication.PresetSlots +
+                                   " slot ribbon, jadi tidak punya tombol - tapi tetap dipakai " +
+                                   "Deploy Standard, Sync IFC, dan Navis Sets.");
+            }
 
             ReportWindow.Show(
                 CommandSupport.OwnerHandle(commandData),

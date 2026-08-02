@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using CableTrayColoring.Configuration;
@@ -17,9 +18,27 @@ namespace CableTrayColoring.Commands
             get { return ConfigService.Current; }
         }
 
+        /// <summary>
+        /// Semua kategori yang dikelola config ini: kategori default digabung dengan
+        /// kategori yang disebut sendiri oleh preset mana pun.
+        ///
+        /// Gabungan, bukan hanya DefaultCategories - kalau tidak, preset device dan
+        /// fixture akan dapat view filter tapi dilewati Bind Parameter, Sync IFC,
+        /// Audit, dan Pre-flight, dan hasilnya tetap abu-abu di IFC tanpa ada yang
+        /// melaporkan kenapa.
+        /// </summary>
         internal static List<BuiltInCategory> TargetCategories(ColoringConfig config)
         {
-            List<BuiltInCategory> cats = CategoryHelper.ToBuiltInCategories(config.DefaultCategories);
+            List<string> tokens = new List<string>(config.DefaultCategories ?? new List<string>());
+
+            foreach (PresetSpec preset in config.Presets ?? new List<PresetSpec>())
+            {
+                if (preset.Categories == null) continue;
+                foreach (string token in preset.Categories)
+                    if (!tokens.Contains(token, StringComparer.OrdinalIgnoreCase)) tokens.Add(token);
+            }
+
+            List<BuiltInCategory> cats = CategoryHelper.ToBuiltInCategories(tokens);
             if (cats.Count == 0)
             {
                 cats.Add(BuiltInCategory.OST_CableTray);

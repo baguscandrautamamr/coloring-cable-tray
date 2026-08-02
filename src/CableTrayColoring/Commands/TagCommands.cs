@@ -60,7 +60,8 @@ namespace CableTrayColoring.Commands
                 CommandSupport.OwnerHandle(commandData),
                 "Paint Run",
                 "Klik satu cable tray; seluruh run yang tersambung akan diisi nilai ini. " +
-                "Klik terus untuk run berikutnya, tekan Esc untuk berhenti.",
+                "Klik terus untuk run berikutnya, tekan Esc untuk berhenti. " +
+                "Device, fixture, dan equipment tidak membentuk run - yang itu di-tag satu per satu.",
                 config,
                 DriverService.CollectUsedValues(doc, categories, config.DriverParameter).Keys,
                 BrushState.LastValue,
@@ -75,6 +76,7 @@ namespace CableTrayColoring.Commands
             CategorySelectionFilter selectionFilter = new CategorySelectionFilter(categories);
 
             int runs = 0;
+            int singles = 0;
             int written = 0;
             int unchanged = 0;
             List<string> notes = new List<string>();
@@ -105,7 +107,11 @@ namespace CableTrayColoring.Commands
                 Element seed = doc.GetElement(reference);
                 if (seed == null) continue;
 
-                List<ElementId> ids = wholeRun
+                // Device / fixture tidak tersambung jadi run; klik di sana selalu
+                // nge-tag satu elemen, apa pun pilihan "seluruh run" di prompt.
+                bool traversable = CategoryHelper.SupportsRunTraversal(seed);
+
+                List<ElementId> ids = wholeRun && traversable
                     ? RunTraversal.CollectConnectedRun(doc, seed.Id, categories)
                     : new List<ElementId> { seed.Id };
 
@@ -118,7 +124,7 @@ namespace CableTrayColoring.Commands
                             TaggingService.Apply(doc, ids, config.DriverParameter, value);
                         t.Commit();
 
-                        runs++;
+                        if (traversable) runs++; else singles++;
                         written += summary.Written;
                         unchanged += summary.Unchanged;
                         foreach (string note in summary.Notes)
@@ -132,11 +138,13 @@ namespace CableTrayColoring.Commands
                 }
             }
 
-            if (runs == 0) return Result.Cancelled;
+            if (runs == 0 && singles == 0) return Result.Cancelled;
 
             StringBuilder content = new StringBuilder();
             content.AppendLine("Nilai       : " + value);
             content.AppendLine("Run diwarnai: " + runs);
+            if (singles > 0)
+                content.AppendLine("Device/fixture di-tag satuan: " + singles);
             content.AppendLine("Elemen baru : " + written);
             content.AppendLine("Sudah benar : " + unchanged);
             content.Append(CommandSupport.JoinWarnings(notes));
