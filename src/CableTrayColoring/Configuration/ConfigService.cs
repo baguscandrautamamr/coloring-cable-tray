@@ -175,6 +175,8 @@ namespace CableTrayColoring.Configuration
             foreach (PresetSpec p in cfg.Presets)
             {
                 if (string.IsNullOrWhiteSpace(p.LinePattern)) p.LinePattern = "Solid";
+                // Nama berisi spasi saja akan membuat filter tanpa nama; anggap kosong.
+                p.FilterName = string.IsNullOrWhiteSpace(p.FilterName) ? null : p.FilterName.Trim();
                 if (p.Categories != null && p.Categories.Count == 0) p.Categories = null;
                 if (cfg.UpperCaseMaterialNames && !string.IsNullOrWhiteSpace(p.Material))
                     p.Material = p.Material.ToUpperInvariant();

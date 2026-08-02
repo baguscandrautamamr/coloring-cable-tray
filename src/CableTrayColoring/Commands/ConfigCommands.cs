@@ -58,14 +58,19 @@ namespace CableTrayColoring.Commands
         {
             ColoringConfig config = CommandSupport.Config;
 
-            // Daftar line pattern diambil dari model kalau ada; tanpa dokumen terbuka
-            // editor tetap bisa dipakai, cuma pilihan pattern-nya tinggal "Solid".
+            // Line pattern dan daftar filter diambil dari model kalau ada; tanpa dokumen
+            // terbuka editor tetap bisa dipakai, cuma pilihannya tinggal "Solid" dan
+            // nama filter harus diketik manual.
             List<string> patterns = new List<string>();
+            List<string> filterNames = new List<string>();
             UIDocument uidoc = commandData.Application.ActiveUIDocument;
             if (uidoc != null && uidoc.Document != null)
+            {
                 patterns = GraphicsHelper.ListLinePatternNames(uidoc.Document);
+                filterNames = FilterService.ListAllFilterNames(uidoc.Document);
+            }
 
-            ManagePresetsWindow window = new ManagePresetsWindow(config, patterns);
+            ManagePresetsWindow window = new ManagePresetsWindow(config, patterns, filterNames);
             UiHelpers.ShowModal(window, CommandSupport.OwnerHandle(commandData));
 
             if (!window.Saved) return Result.Cancelled;

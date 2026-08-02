@@ -214,6 +214,17 @@ namespace CableTrayColoring.Core
         /// <summary>Nama filter dari pola di config.</summary>
         public static string BuildFilterName(ColoringConfig config, PresetSpec preset, IEnumerable<string> categoryTokens)
         {
+            // Nama eksplisit menang atas pola: itu satu-satunya cara menempelkan
+            // preset ke filter yang sudah ada di view template.
+            if (preset != null && !string.IsNullOrWhiteSpace(preset.FilterName))
+                return preset.FilterName.Trim();
+
+            return BuildAutoFilterName(config, preset, categoryTokens);
+        }
+
+        /// <summary>Nama dari pola, mengabaikan override. Dipakai UI untuk menampilkan "Auto:".</summary>
+        public static string BuildAutoFilterName(ColoringConfig config, PresetSpec preset, IEnumerable<string> categoryTokens)
+        {
             string pattern = string.IsNullOrWhiteSpace(config.NamePattern)
                 ? "{prefix}_E_ServiceType_{service}_{cats}"
                 : config.NamePattern;
@@ -239,6 +250,23 @@ namespace CableTrayColoring.Core
         }
 
         /// <summary>Filter yang dikelola add-in ini, dikenali dari prefix config.</summary>
+        /// <summary>
+        /// Nama semua filter di model, tanpa penyaringan prefix. Dipakai editor preset
+        /// untuk menawarkan filter yang sudah ada di template - termasuk yang dibuat
+        /// orang lain di luar add-in ini.
+        /// </summary>
+        public static List<string> ListAllFilterNames(Document doc)
+        {
+            if (doc == null) return new List<string>();
+            return new FilteredElementCollector(doc)
+                .OfClass(typeof(ParameterFilterElement))
+                .Cast<ParameterFilterElement>()
+                .Select(f => f.Name)
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         public static List<ParameterFilterElement> ListManagedFilters(Document doc, ColoringConfig config)
         {
             List<ParameterFilterElement> all = new FilteredElementCollector(doc)
